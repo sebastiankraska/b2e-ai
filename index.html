@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Nachgestellter Chat: Ein Administrator findet mit seinem KI-Agenten über MCP heraus, warum der Mitarbeiter-Shop langsam ist, und behebt es. Shop und Firma sind erfunden.">
+  <title>KI-Demo · Den Shop aus dem Agenten betreiben</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="stylesheet" href="demo.css">
+  <script src="links.js" defer></script>
+  <script src="aufnahme.js" defer></script>
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <!-- Left: the agent and the MCP servers it talks to. Right: the chat. -->
+  <aside class="sidebar">
+    <p class="brand"><span class="spark" aria-hidden="true">✦</span> Agent</p>
+    <!-- Shown until the first message; demo.css hides it once the chat has one. -->
+    <p class="hint"><strong>So geht's:</strong> Unten steht die erste Nachricht des Administrators. Schick sie mit <span class="key">↑</span> ab.</p>
+
+    <!-- Filled from links.js, which only the upload writes: the addresses are in no file here. -->
+    <nav class="links" id="links" aria-label="Mehr zum Projekt" hidden></nav>
+
+    <h2>MCP-Server</h2>
+    <ul class="servers" id="servers"></ul>
+
+    <!-- Open beside the chat; folded on a phone, so the chat comes first. demo.js opens it on wide screens. -->
+    <details class="real" id="real">
+    <summary><h2>Was echt ist</h2></summary>
+    <div class="notes">
+      <p>
+        <strong>Echt</strong> sind die Antworten des Nordfunk-Shops. <code>bin/record</code> hat sie am <span id="recorded-at"></span>
+        von seinem MCP-Server geholt, während ein Import lief. Jede Uhrzeit und Zahl im Chat stammt aus dieser Aufnahme. Die Aufnahme lief gegen eine lokale Kopie des Shops. Nur der Lasttest lief gegen den echten Shop auf AWS, denn lokal wären seine Zahlen nicht aussagekräftig.
+      </p>
+      <p>
+        <strong>Nachgestellt</strong> sind GitHub, Jira, CheckMK und Selenium, ihre Cards sind so markiert, dazu die Fragen
+        und die Sätze des Agenten. Die Werte von CheckMK und Selenium folgen einer Messung am lokalen Shop.
+      </p>
+      <p class="muted">Shop und Firma sind erfunden. Alle Daten sind Demo-Daten.</p>
+    </div>
+    </details>
+  </aside>
+
+  <main class="conversation">
+    <!-- Like a chat app: a new chat has no title until the first prompt is sent. -->
+    <header class="chat-header">
+      <div>
+        <p class="muted">Agent · <time id="clock"></time></p>
+        <h1 id="title">Neuer Chat</h1>
+      </div>
+    </header>
+
+    <section class="chat" id="chat" role="log" aria-live="polite"></section>
+
+    <!-- Looks like a chat input; it only ever holds the next prompt of the script.
+         While the agent asks before changing the shop, its question takes this place. -->
+    <footer class="dock">
+      <!-- The demo's own controls, not part of the chat: small, dashed and labelled "Demo". -->
+      <div class="controls" role="group" aria-label="Steuerung der Demo">
+        <button type="button" class="restart" id="restart">Neu starten</button>
+        <span class="tag">Demo</span>
+        <label class="follow"><input type="checkbox" id="follow" checked> Mitscrollen</label>
+      </div>
+      <form class="composer" id="composer">
+        <p class="draft" id="draft"></p>
+        <button type="submit" class="send" aria-label="Senden">↑</button>
+      </form>
+    </footer>
+  </main>
+
+  <template id="tool-call">
+    <details class="tool-call">
+      <summary><span class="server-mark"></span> <span class="label"></span> <span class="state">läuft …</span></summary>
+      <pre class="result"></pre>
+      <p class="muted">JSON-RPC: Anfrage und Antwort</p>
+      <pre class="json"></pre>
+    </details>
+  </template>
+
+  <template id="card">
+    <article class="card">
+      <header><span class="server-mark"></span> <span class="label"></span></header>
+      <div class="body"></div>
+      <details>
+        <summary>JSON-RPC</summary>
+        <pre class="json"></pre>
+      </details>
+    </article>
+  </template>
+
+  <template id="approval">
+    <div class="approval" role="alertdialog" aria-label="Freigabe">
+      <p><span class="server-mark"></span> <strong class="label"></strong> <code class="arguments"></code></p>
+      <p class="why"></p>
+      <button type="button" class="primary">Zulassen</button>
+    </div>
+  </template>
+</body>
+</html>

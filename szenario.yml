@@ -1,0 +1,273 @@
+# One incident, run by the shop's administrator from their agent: six prompts,
+# each answered with tool calls, each prompt following from the answer before.
+#
+# - server: nordfunk   Real. bin/record sends the call to a running shop and keeps its answer.
+# - server: github, jira, checkmk, selenium
+#                      Re-enacted. Their answer is written here, under "result", and the
+#                      page marks them as such. Their numbers follow a real run (README).
+# - card: true         Evidence, shown as a card. Every other call stays a one-line chip.
+# - state              The color of a re-enacted card: ok, warn or alert. A Nordfunk card
+#                      takes its color from the shop's data.
+# - as                 Names a real answer, so that bin/record can take facts from it.
+# - wait               Seconds bin/record pauses first, as the administrator reads.
+# - confirm            The call changes the shop: the page asks first, with this text.
+# - title              The chat's title, shown once the first prompt is sent.
+# - {{fact}}           A time or number from the recording (FACTS in bin/record). The same
+#                      fact reads the same in every card, reply and prompt.
+title: Bestellen im Mitarbeiter-Shop hängt (SHOP-142)
+
+steps:
+- prompt: Im Ticket SHOP-142 schreibt Jana Peters, dass Bestellen im Mitarbeiter-Shop hängt. Stimmt das, und ist der Server ok?
+  calls:
+  - server: jira
+    tool: getJiraIssue
+    arguments: { cloudId: nordfunk.atlassian.net, issueIdOrKey: SHOP-142 }
+    result: |-
+      SHOP-142 · Bestellen im Mitarbeiter-Shop hängt · Priorität: Hoch · Offen
+      Gemeldet von Jana Peters, heute {{ticket}}: „Ich wollte ein Handy bestellen. Der Warenkorb ist zäh, und nach ‚Jetzt bestellen‘ dreht sich der Button ewig. Zwei Kollegen geht es genauso.“
+  - server: github
+    tool: list_workflow_runs
+    arguments: { owner: nordfunk, repo: mitarbeiter-shop, workflow_id: deploy.yml, per_page: 3 }
+    card: true
+    state: ok
+    result: |-
+      Kein Deploy läuft. Letzter Deploy: #48, heute {{since}}, grün.
+
+      | Deploy | Fertig | Version | Ergebnis |
+      | --- | --- | --- | --- |
+      | #48 | heute {{since}} | {{revision}} | grün ✓ |
+      | #47 | gestern 16:12 | 9c41e07 | grün ✓ |
+      | #46 | 17.12. 11:05 | 2b7d3a9 | grün ✓ |
+  - server: jira
+    tool: searchJiraIssuesUsingJql
+    arguments: { cloudId: nordfunk.atlassian.net, jql: 'project = OPS AND issuetype = Wartung AND statusCategory != Done AND text ~ "shop-prod-01 OR Mitarbeiter-Shop"' }
+    result: Keine Treffer. Für shop-prod-01 und den Mitarbeiter-Shop ist keine Wartung geplant.
+  - server: checkmk
+    tool: get_host_status
+    arguments: { host_name: shop-prod-01 }
+    card: true
+    state: ok
+    result: |-
+      shop-prod-01: UP, alle 7 Dienste OK.
+
+      EC2 t3.small, 2 vCPU, 2 GiB.
+
+      | Dienst | Stand | Wert |
+      | --- | --- | --- |
+      | CPU | OK | 52 % seit {{start}}, vorher 3 % |
+      | Container nordfunk-shop-jobs | OK | läuft, 1 Kern voll seit {{start}} |
+      | Container nordfunk-shop-app | OK | läuft, 2 % CPU |
+      | Speicher | OK | 41 % von 1,9 GiB |
+      | Platte /var/lib/docker | OK | 23 % belegt, schreibt 0,4 MB/s, sonst 0,1 |
+      | Netz ens5 | OK | 0,2 MB/s rein, 0,3 MB/s raus |
+      | HTTPS /up | OK | 200 in 14 ms |
+  - server: selenium
+    tool: list_runs
+    arguments: { journey: mitarbeiter-bestellt, limit: 3 }
+    card: true
+    state: alert
+    result: |-
+      Rot seit dem Lauf um {{red_run}}: „Bestellung abschicken“ über der Grenze.
+
+      Journey „Mitarbeiter bestellt ein Gerät“, alle 15 Minuten, Grenze je Schritt 1 s.
+
+      | Lauf | Startseite | Geräteliste | In den Warenkorb | Bestellung abschicken |
+      | --- | --- | --- | --- | --- |
+      | {{red_run}} | 0,1 s ✓ | 0,3 s ✓ | 0,6 s ✓ | 1,2 s ✗ |
+      | {{run_before}} | 0,1 s ✓ | 0,2 s ✓ | 0,1 s ✓ | 0,7 s ✓ |
+      | {{run_earlier}} | 0,1 s ✓ | 0,2 s ✓ | 0,1 s ✓ | 0,7 s ✓ |
+  answer: |-
+    Ja, Bestellen ist langsam.
+    - **Deploy:** Der letzte war um {{since}}. Danach war Selenium noch zweimal grün, also liegt es nicht daran. Laut Jira sind keine Wartungsarbeiten für den Shop oder seinen Server geplant.
+    - **CheckMK:** alle Dienste OK. Seit {{start}} lastet der Container `jobs` einen Kern aus.
+    - **Selenium:** seit {{red_run}} rot. „Bestellung abschicken“ braucht 1,2 s statt 0,7 s.
+
+    Was `jobs` tut, messen CheckMK und Selenium nicht. Ich würde `shop_health` fragen und einen kurzen Lasttest machen. Soll ich?
+
+- prompt: shop_health ja. Aber keinen Lasttest, der Shop ist eh schon langsam. Teste nur eine einzelne Bestellung.
+  calls:
+  - server: nordfunk
+    tool: shop_health
+    as: health
+    card: true
+    wait: 20
+  - server: nordfunk
+    tool: run_order_test
+    as: slow_test
+    card: true
+  - server: nordfunk
+    tool: list_imports
+    as: imports
+    card: true
+  answer: |-
+    Die Testbestellung braucht {{test_ms}} ms, erlaubt sind 1.000 ms.
+
+    Seit {{start}} läuft ein Import: `{{file}}` hat **{{lines}} Zeilen**. Sonst sind es {{usual}}.
+    - Eine Zeile schreiben dauert {{write_ms}} ms, die Startseite lesen {{page_ms}} ms.
+    - Der Import hält den einzigen Write-Lock von SQLite, {{block}} je Block. So lange warten Bestellungen.
+
+    Ich empfehle, ihn zu stoppen: Bestellungen warten, und was in der Datei steht, wissen wir noch nicht. Soll ich?
+
+- prompt: Ja, stopp ihn, und schau dir an, was drinsteht.
+  calls:
+  - server: nordfunk
+    tool: stop_import
+    arguments: { import_id: "{{import}}" }
+    confirm: Stoppt Import {{import}} nach dem Block, den er gerade schreibt.
+    wait: 15
+  - server: nordfunk
+    tool: list_imports
+    as: stopped
+    card: true
+    wait: 3
+  - server: nordfunk
+    tool: import_changes
+    as: changes
+    arguments: { import_id: "{{import}}" }
+    card: true
+  answer: |-
+    Gestoppt um {{stopped_at}}. Bestellungen müssen nicht mehr warten.
+
+    Die Datei nennt nur **{{devices}} Geräte**: die übliche Liste, rund {{repeats}}-mal hintereinander.
+
+    Geändert hat sie {{changed}} Preise. {{changed_names}} kosten jetzt die UVP, {{extra}} mehr. Ich würde sie mit `undo_import` zurücksetzen. Soll ich?
+
+- prompt: Ja, setz sie zurück.
+  calls:
+  - server: nordfunk
+    tool: undo_import
+    arguments: { import_id: "{{import}}" }
+    confirm: Setzt zurück, was Import {{import}} geändert hat und noch gilt.
+    wait: 10
+  - server: nordfunk
+    tool: import_changes
+    as: undone
+    arguments: { import_id: "{{import}}" }
+    card: true
+  - server: nordfunk
+    tool: run_order_test
+    as: green_test
+    card: true
+  answer: |-
+    Erledigt, die Preise stimmen wieder. Die Testbestellung braucht **{{green_ms}} ms**, vorhin {{test_ms}} ms.
+
+- prompt: Schau noch mal in Selenium und CheckMK. Ist alles wieder normal?
+  calls:
+  - server: selenium
+    tool: trigger_run
+    arguments: { journey: mitarbeiter-bestellt }
+    card: true
+    state: ok
+    wait: 10
+    result: |-
+      Lauf um {{rerun_at}}: grün, alle Schritte unter der Grenze.
+
+      | Lauf | Startseite | Geräteliste | In den Warenkorb | Bestellung abschicken |
+      | --- | --- | --- | --- | --- |
+      | {{rerun_at}} | 0,1 s ✓ | 0,2 s ✓ | 0,1 s ✓ | 0,7 s ✓ |
+  - server: checkmk
+    tool: get_host_status
+    arguments: { host_name: shop-prod-01 }
+    card: true
+    state: ok
+    result: |-
+      shop-prod-01: UP, alle 7 Dienste OK.
+
+      | Dienst | Stand | Wert |
+      | --- | --- | --- |
+      | CPU | OK | 3 % seit {{stopped_at}}, davor 52 % |
+      | Container nordfunk-shop-jobs | OK | läuft, 0 % CPU |
+      | Container nordfunk-shop-app | OK | läuft, 2 % CPU |
+      | Speicher | OK | 38 % von 1,9 GiB |
+      | Platte /var/lib/docker | OK | 23 % belegt, schreibt 0,1 MB/s |
+      | Netz ens5 | OK | 0,2 MB/s rein, 0,3 MB/s raus |
+      | HTTPS /up | OK | 200 in 12 ms |
+  answer: |-
+    Ja. Selenium ist wieder grün, alle Schritte unter der Grenze. CheckMK zeigt 3 % CPU, `jobs` steht bei 0 %.
+
+- prompt: Gut. Mach jetzt einen kurzen Lasttest, damit wir wissen, was der Shop wieder schafft.
+  calls:
+  - server: nordfunk
+    tool: run_load_test
+    production: true
+    arguments: { browse_per_second: 30, orders_per_second: 2, seconds: 30 }
+  - server: nordfunk
+    tool: load_test_result
+    as: load
+    production: true
+    arguments: { load_test_id: "{{load_test}}" }
+    wait: 40
+    card: true
+  answer: |-
+    {{load_seconds}} Sekunden mit {{load_browse}} Aufrufen und {{load_orders}} Bestellungen pro Sekunde, **{{load_errors}} Fehler**.
+    - {{load_pages}} Seitenaufrufe, p95 **{{load_page_p95}} ms**
+    - {{load_order_count}} Bestellungen, p95 **{{load_order_p95}} ms**
+
+    Der Shop hält das wieder gut aus.
+
+- prompt: Sag Jana Bescheid, schreib die Nachbetrachtung, leg Folge-Tickets an. Kommt das heute Nacht wieder?
+  calls:
+  - server: jira
+    tool: addCommentToJiraIssue
+    arguments:
+      cloudId: nordfunk.atlassian.net
+      issueIdOrKey: SHOP-142
+      commentBody: >-
+        Hallo Jana, danke für die Meldung. Ein fehlerhafter Import des Lieferanten hat von {{start}} bis {{stopped_at}} jede Bestellung aufgehalten.
+        Er ist gestoppt, die Preise stimmen wieder, und Bestellen geht wieder in unter einer Sekunde.
+        Kannst du es bitte noch einmal versuchen und hier kurz bestätigen?
+    result: Kommentar an SHOP-142 hinzugefügt.
+  - server: jira
+    tool: transitionJiraIssue
+    arguments: { cloudId: nordfunk.atlassian.net, issueIdOrKey: SHOP-142, transition: "Gelöst, wartet auf Bestätigung" }
+    result: SHOP-142 steht auf „Gelöst, wartet auf Bestätigung“. Jana Peters ist benachrichtigt.
+  - server: jira
+    tool: createJiraIssue
+    arguments: { cloudId: nordfunk.atlassian.net, projectKey: SHOP, priority: Blocker, summary: "Import hält eine Datei an, die viel größer ist als üblich oder Geräte wiederholt, bis ein Mensch zustimmt" }
+    result: SHOP-143 angelegt, Priorität Blocker.
+  - server: jira
+    tool: createJiraIssue
+    arguments: { cloudId: nordfunk.atlassian.net, projectKey: SHOP, summary: "Lieferant: Export von heute wiederholt seine Liste und setzt bei Apple die UVP als Preis" }
+    result: SHOP-144 angelegt, zugewiesen an den Einkauf, der mit dem Lieferanten spricht.
+  - server: jira
+    tool: createJiraIssue
+    arguments: { cloudId: nordfunk.atlassian.net, projectKey: SHOP, summary: "Import schreibt in kleineren Transaktionen, mit Pause dazwischen" }
+    result: SHOP-145 angelegt.
+  - server: jira
+    tool: createJiraIssue
+    arguments: { cloudId: nordfunk.atlassian.net, projectKey: SHOP, summary: "CheckMK alarmiert auf die Schreibprobe von shop_health" }
+    result: SHOP-146 angelegt.
+  - server: jira
+    tool: addCommentToJiraIssue
+    arguments:
+      cloudId: nordfunk.atlassian.net
+      issueIdOrKey: SHOP-142
+      commentBody: &nachbetrachtung |-
+        Nachbetrachtung SHOP-142
+
+        | Zeit | Was |
+        | --- | --- |
+        | {{since}} | Deploy #48, Version {{revision}}, danach zwei grüne Selenium-Läufe |
+        | {{start}} | Import {{import}} startet: {{lines}} Zeilen, sonst {{usual}} |
+        | {{red_run}} | Selenium rot: „Bestellung abschicken“ 1,2 s |
+        | {{ticket}} | Jana Peters meldet SHOP-142 |
+        | {{asked_at}} | shop_health: Schreiben {{write_ms}} ms, Import {{import}} läuft |
+        | {{stopped_at}} | Import gestoppt, nach Freigabe |
+        | danach | {{changed}} Preise zurückgesetzt, nach Freigabe; Bestelltest grün in {{green_ms}} ms |
+        | {{rerun_at}} | Selenium grün |
+
+        Ursache: Der Export des Lieferanten wiederholte seine Liste von {{devices}} Geräten etwa {{repeats}}-mal. Bei {{changed_names}} stand die UVP in der Spalte für den Mitarbeiterpreis.
+        Der Shop las jede Zeile und hielt dabei in Blöcken von 1.000 Zeilen den Write-Lock von SQLite. Bestellungen warteten auf diesen Lock, etwa {{block}} je Block.
+        Nichts im Shop prüft, wie groß eine Datei ist oder ob sie Geräte wiederholt.
+
+        Folgen: SHOP-143 bis SHOP-146. Stoppen und Zurücksetzen liefen über Tools, die vor jedem Aufruf um Freigabe fragen; das bleibt so.
+    card: true
+    result: *nachbetrachtung
+  answer: |-
+    Jana hat einen Kommentar, SHOP-142 wartet auf ihre Bestätigung. Die Nachbetrachtung hängt am Ticket.
+
+    **Heute Nacht:** Kommt um 02:00 derselbe Export, läuft er wieder durch. Darum:
+    - **SHOP-143, Blocker:** Dateien mit mehr als {{guard}} Zeilen oder wiederholten Geräten warten auf einen Menschen.
+    - **SHOP-144:** Der Einkauf meldet den Export beim Lieferanten.
+    - **SHOP-145:** kleinere Transaktionen
+    - **SHOP-146:** CheckMK alarmiert auf die Schreibprobe

@@ -1,0 +1,170 @@
+#!/usr/bin/env ruby
+# Plays szenario.yml against the shop's MCP server and saves every real answer
+# in aufnahme.js, which the page plays back. Jira, CheckMK and Selenium are
+# re-enacted: their answers come from szenario.yml. Each {{fact}} in them, and
+# in the prompts and replies, is then filled in from the real answers (FACTS).
+#
+#   ADMIN_TOKEN=... bin/record
+#   bin/record --texts    keeps the shop's recorded answers, takes only the texts anew
+#
+# A call marked production: true goes to the live shop instead (PRODUCTION_MCP_URL, PRODUCTION_TOKEN):
+# the load test, which the local shop could not measure honestly.
+require "json"
+require "net/http"
+require "time"
+require "yaml"
+
+URL = URI(ENV.fetch("MCP_URL", "http://localhost:3301/mcp"))
+
+# One JSON-RPC call, as an agent would send it. Returns the request and the answer.
+def call(method, params = {}, url: URL, token: ENV.fetch("ADMIN_TOKEN"))
+  @id = @id.to_i + 1
+  request = { jsonrpc: "2.0", id: @id, method:, params: }
+  response = Net::HTTP.post(url, request.to_json, "Content-Type" => "application/json", "Authorization" => "Bearer #{token}")
+  abort "#{method}: HTTP #{response.code}" unless response.is_a?(Net::HTTPSuccess)
+  [ request, JSON.parse(response.body) ]
+end
+
+# A tool call, at the time it happens. A call to the shop is sent, and what came back is kept.
+# Its arguments may name {{import}}, the running import as the first list_imports found it,
+# and {{load_test}}, the load test the scenario started.
+def record(tool_call)
+  sleep tool_call.delete("wait").to_i
+  tool_call = tool_call.merge("at" => Time.now.iso8601)
+  return tool_call unless tool_call["server"] == "nordfunk"
+
+  ids = { "{{import}}" => @import, "{{load_test}}" => @load_test }
+  arguments = tool_call.fetch("arguments", {}).transform_values { ids.fetch(_1, _1) }
+  shop = tool_call["production"] ? { url: URI(ENV.fetch("PRODUCTION_MCP_URL")), token: ENV.fetch("PRODUCTION_TOKEN") } : {}
+  request, response = call("tools/call", { name: tool_call["tool"], arguments: }, **shop)
+  @import ||= response.dig("result", "structuredContent", "imports", 0, "id")
+  @load_test ||= response.dig("result", "structuredContent", "load_test", "id")
+  puts "  nordfunk #{tool_call["tool"]}"
+  tool_call.merge("arguments" => arguments, "request" => request, "response" => response, "result" => response.dig("result", "content", 0, "text"))
+end
+
+# ---- Facts: every time and number the texts name, taken from the recording -----------
+
+# The recorded calls, by the name szenario.yml gives them ("as").
+Recording = Struct.new(:calls) do
+  def named(name) = calls.find { _1["as"] == name } || abort("No call is named #{name}")
+  def data(name) = named(name).dig("response", "result", "structuredContent")
+  def at(name) = named(name)["at"]
+  def load = data("load")["load_test"]
+
+  def health = data("health")["health"]
+  def running = data("imports")["imports"].first
+  def nights = data("imports")["imports"].select { _1["status"] == "finished" }
+  def stopped = data("stopped")["imports"].first
+  def prices = data("changes")["changes"].select { _1["field"] == "price" }
+  def steps(name) = data(name).dig("order_test", "steps").map { _1["milliseconds"] }
+  def read(import) = import.values_at("updated_count", "unchanged_count", "rejected_count").sum
+
+  # Selenium runs every quarter hour; the first run after the import started was red.
+  def red_run = Time.at((Time.parse(running["created_at"]).to_i / 900 + 1) * 900)
+end
+
+def clock(time) = (time.is_a?(String) ? Time.parse(time) : time).localtime.strftime("%H:%M")
+def number(value) = value.round.to_s.reverse.scan(/\d{1,3}/).join(".").reverse
+def seconds(milliseconds) = "#{(milliseconds / 1000.0).round(1).to_s.tr(".", ",")} s"
+def minutes(seconds) = (seconds / 60).round.then { _1 == 1 ? "1 Minute" : "#{_1} Minuten" }
+def median(values) = values.sort[values.size / 2]
+
+FACTS = {
+  "import" => -> { running["id"] },
+  "file" => -> { running["file"] },
+  "start" => -> { clock running["created_at"] },
+  "lines" => -> { number running["line_count"] },
+  "rate" => -> { number running["lines_per_second"] },
+  "block" => -> { seconds 1_000_000.0 / running["lines_per_second"] },
+  "done" => -> { clock running["done_at"] },
+  "done_share" => -> { "#{(100.0 * read(running) / running["line_count"]).round} %" },
+  "left" => -> { minutes Time.parse(running["done_at"]) - Time.parse(at("imports")) },
+  "usual" => -> { nights.map { _1["line_count"] }.uniq.join(" oder ") },
+  "guard" => -> { number 10 * median(nights.map { _1["line_count"] }) },
+  "devices" => -> { number stopped["device_count"] },
+  "repeats" => -> { number running["line_count"] / median(nights.map { _1["line_count"] }) },
+  "stopped_updated" => -> { number stopped["updated_count"] },
+  "stopped_unchanged" => -> { number stopped["unchanged_count"] },
+  "stopped_rejected" => -> { number stopped["rejected_count"] },
+  "red_run" => -> { clock red_run },
+  "run_before" => -> { clock red_run - 900 },
+  "run_earlier" => -> { clock red_run - 1800 },
+  "ticket" => -> { clock red_run + 120 },
+  "page_ms" => -> { number health.dig("probes", "Startseite") },
+  "write_ms" => -> { number health.dig("probes", "Schreiben") },
+  "revision" => -> { health["revision"] },
+  "since" => -> { clock health["started_at"] },
+  "asked_at" => -> { clock at("health") },
+  "test_ms" => -> { number steps("slow_test").sum },
+  "write_steps" => -> { steps("slow_test").select { _1 > 100 }.map { seconds _1 }.minmax.uniq.join(" bis ") },
+  "changed" => -> { prices.size },
+  "changed_names" => -> { prices.map { _1["product"] }.join(", ") },
+  "extra" => -> { "#{prices.map { _1["after"] - _1["before"] }.minmax.uniq.map { number _1 }.join(" bis ")} €" },
+  "stopped_at" => -> { clock stopped["finished_at"] },
+  "stopped_lines" => -> { number read(stopped) },
+  "green_ms" => -> { number steps("green_test").sum },
+  "rerun_at" => -> { clock calls.find { _1["tool"] == "trigger_run" }["at"] },
+  "load_seconds" => -> { load["seconds"] },
+  "load_browse" => -> { load["browse_per_second"] },
+  "load_orders" => -> { load["orders_per_second"] },
+  "load_pages" => -> { number load.dig("browsing", "count") },
+  "load_page_p95" => -> { number load.dig("browsing", "p95") },
+  "load_order_count" => -> { number load.dig("ordering", "count") },
+  "load_order_p95" => -> { number load.dig("ordering", "p95") },
+  "load_errors" => -> { load.dig("browsing", "errors") + load.dig("ordering", "errors") }
+}
+
+def fill(text, facts) = text&.gsub(/\{\{(\w+)\}\}/) { facts.fetch($1) }
+
+# Fills in what the scenario wrote: prompts, replies, approvals, and what re-enacted servers said and got.
+def filled(step, facts)
+  calls = step["calls"].map do |tool_call|
+    next tool_call.merge("confirm" => fill(tool_call["confirm"], facts)).compact if tool_call["server"] == "nordfunk"
+    tool_call.merge("result" => fill(tool_call["result"], facts), "arguments" => tool_call["arguments"].transform_values { _1.is_a?(String) ? fill(_1, facts) : _1 })
+  end
+  step.merge("prompt" => fill(step["prompt"], facts), "answer" => fill(step["answer"], facts), "calls" => calls)
+end
+
+# ---- The recording --------------------------------------------------------------
+
+# The last recording's calls, in the scenario's order. A call the scenario has added is made now,
+# and dated as if it had come right after the call before it.
+def replay(scenario)
+  before = JSON.parse(File.read("aufnahme.js")[/\{.*\}/m])
+  calls = before["steps"].flat_map { _1["calls"] }
+  last = nil
+  steps = scenario.fetch("steps").map do |step|
+    step.merge("calls" => step["calls"].map do |tool_call|
+      last = if calls.first&.fetch("tool") == tool_call["tool"]
+        recorded = calls.shift
+        @import ||= recorded.dig("response", "result", "structuredContent", "imports", 0, "id")
+        tool_call["server"] == "nordfunk" ? recorded.merge(tool_call.slice("as", "confirm", "card")) : tool_call.except("wait").merge("at" => recorded["at"])
+      else
+        after = Time.parse(last["at"]) + tool_call["wait"].to_i + 5
+        puts "  new: #{tool_call["tool"]}"
+        record(tool_call).merge("at" => after.iso8601)
+      end
+    end)
+  end
+  abort "The recording has calls szenario.yml no longer makes: #{calls.map { _1["tool"] }.join(", ")}" if calls.any?
+  [ { "result" => { "serverInfo" => before["server"] } }, { "result" => { "tools" => before["tools"] } }, steps ]
+end
+
+scenario = YAML.load_file("szenario.yml", aliases: true)
+hello, tools, steps =
+  if ARGV.include?("--texts")
+    replay(scenario)
+  else
+    _, hello = call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "ki-demo", version: "1" } })
+    _, tools = call("tools/list")
+    [ hello, tools, scenario.fetch("steps").map { |step| puts step["prompt"]; step.merge("calls" => step["calls"].map { record _1 }) } ]
+  end
+
+recording = Recording.new(steps.flat_map { _1["calls"] })
+facts = FACTS.transform_values { recording.instance_exec(&_1).to_s }
+steps = steps.map { filled _1, facts }
+
+aufnahme = { title: scenario["title"], recorded_at: steps.first["calls"].first["at"], server: hello.dig("result", "serverInfo"), tools: tools.dig("result", "tools"), steps: }
+File.write "aufnahme.js", "// Written by bin/record: the shop's real answers. Do not edit by hand.\nconst AUFNAHME = #{JSON.pretty_generate(aufnahme)}\n"
+puts "Recorded #{steps.sum { _1["calls"].size }} tool calls in aufnahme.js", facts.map { "  #{_1}: #{_2}" }

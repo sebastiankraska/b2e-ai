@@ -1,0 +1,189 @@
+/* The agent's own look: a coding assistant's chat, graphite and violet, light
+   and dark. Only the Nordfunk cards wear the shop's colors (see the end). */
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#1f2328, #e6e6e6);
+  --muted: light-dark(#59636e, #9da1a6);
+  --page: light-dark(#ffffff, #1e1f22);
+  --side: light-dark(#f6f8fa, #18191b);
+  --raised: light-dark(#f0f2f5, #2b2d31);
+  --line: light-dark(#d8dee4, #3a3d42);
+  --accent: light-dark(#6e40c9, #a78bfa);
+  --accent-ink: light-dark(white, #1b1530);
+  --ok: light-dark(#1a7f37, #57d38c);
+  --ok-bg: light-dark(#dafbe1, #1f3a2a);
+  --warn: light-dark(#7d4e00, #f2cc60);
+  --warn-bg: light-dark(#fff1c5, #3d3214);
+  --alert: light-dark(#a40e26, #ff9492);
+  --alert-bg: light-dark(#ffebe9, #4a2026);
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", monospace;
+}
+
+* { box-sizing: border-box; }
+body { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100vh; margin: 0; font: .95rem/1.55 var(--font); color: var(--ink); background: var(--page); }
+.muted { color: var(--muted); }
+code, pre { font: .82rem/1.5 var(--mono); }
+pre { overflow-x: auto; }
+button { font: inherit; cursor: pointer; }
+
+/* ---- Sidebar: the agent, its servers, and what is real ------------------- */
+
+.sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 1.2rem 1rem; background: var(--side); border-right: 1px solid var(--line); }
+.sidebar h2 { margin: 1.5rem 0 .5rem; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.notes p { margin: 0 0 .6rem; font-size: .82rem; }
+.links { display: flex; flex-wrap: wrap; gap: .2rem .9rem; margin-top: .8rem; font-size: .85rem; }
+.links a { color: inherit; }
+.brand { display: flex; align-items: center; gap: .5rem; margin: 0; font-weight: 650; }
+.spark { color: var(--accent); }
+
+.servers { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.servers li { display: flex; align-items: center; gap: .6rem; }
+.servers li span:last-child { display: grid; line-height: 1.25; }
+.servers small { color: var(--muted); }
+.servers .server-mark::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; border: 2px solid var(--side); border-radius: 50%; background: var(--ok); }
+.servers .acted .server-mark::after { background: var(--muted); }
+
+/* A server's mark: a letter on its color, not its logo. */
+.server-mark { position: relative; display: inline-grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border-radius: 6px; font: 700 .75rem/1 var(--font); color: white; }
+.server-mark.nordfunk { background: #408064; }
+.server-mark.jira { background: #1868db; }
+.server-mark.checkmk { background: #15a67a; }
+.server-mark.selenium { background: #43b02a; }
+.server-mark.github { background: #59636e; }
+
+/* ---- The conversation ---------------------------------------------------- */
+
+.conversation { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; max-width: 52rem; width: 100%; min-height: 100vh; margin: 0 auto; padding: 0 1.25rem; }
+.chat-header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0 .75rem; background: var(--page); border-bottom: 1px solid var(--line); }
+.chat-header p { margin: 0; font-size: .75rem; }
+.chat-header h1 { margin: 0; font-size: 1.15rem; }
+.chat-header > div:first-child { min-width: 0; }
+
+.chat { display: flex; flex-direction: column; gap: 1.2rem; min-width: 0; padding: 1.5rem 0 2rem; }
+.message { min-width: 0; animation: appear .25s ease-out; }
+.message p, .message ul { margin: 0 0 .5rem; }
+.message ul { padding-left: 1.2rem; }
+.person { align-self: end; max-width: 80%; padding: .55rem .9rem; border-radius: 10px; background: var(--raised); }
+.person p { margin: 0; }
+.agent { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; padding-left: 2rem; position: relative; }
+.agent::before { content: "✦"; position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; color: var(--accent-ink); background: var(--accent); font-size: .8rem; }
+.reply code { padding: .05rem .3rem; border-radius: 4px; background: var(--raised); overflow-wrap: anywhere; }
+
+/* Tables scroll sideways inside their box, never the page. */
+.wide { max-width: 100%; overflow-x: auto; margin: 0 0 .5rem; }
+table { border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+:is(th, td) { padding: .3rem .5rem; text-align: left; white-space: nowrap; border-top: 1px solid var(--line); }
+th { font-size: .75rem; color: var(--muted); border-top: 0; }
+td.passed { color: var(--ok); }
+td.failed { color: var(--alert); font-weight: 600; }
+.status { padding: .05rem .45rem; border-radius: 4px; font: 700 .72rem var(--font); letter-spacing: .03em; }
+.status.ok { color: var(--ok); background: var(--ok-bg); }
+.status.warn { color: var(--warn); background: var(--warn-bg); }
+.status.alert { color: var(--alert); background: var(--alert-bg); }
+.status.unknown { color: var(--muted); background: var(--raised); }
+
+/* A routine tool call: one line, opened to read what the agent read. */
+.tool-call { border: 1px solid var(--line); border-radius: 8px; background: var(--side); }
+.tool-call summary { display: flex; align-items: center; gap: .5rem; padding: .3rem .6rem; font-size: .85rem; cursor: pointer; list-style: none; }
+.tool-call summary::-webkit-details-marker { display: none; }
+.tool-call summary::before { content: "›"; color: var(--muted); transition: rotate .15s; }
+.tool-call[open] summary::before { rotate: 90deg; }
+.tool-call .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: .8rem; }
+.tool-call .state { margin-left: auto; color: var(--ok); white-space: nowrap; }
+.tool-call .acted + .state { margin-left: 0; }
+.tool-call > p { margin: .4rem .7rem 0; font-size: .75rem; }
+.tool-call pre { max-height: 18rem; margin: .3rem .7rem .7rem; padding: .6rem; white-space: pre-wrap; border-radius: 6px; background: var(--page); }
+:is(.tool-call, .card, .approval) .server-mark { width: 1.2rem; height: 1.2rem; border-radius: 4px; font-size: .65rem; }
+
+/* Evidence: a card, its headline colored by the state in its data. */
+.card { min-width: 0; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: 12px; background: var(--side); animation: appear .25s ease-out; }
+.card header { display: flex; align-items: center; gap: .45rem; margin-bottom: .5rem; font: 600 .78rem var(--mono); color: var(--muted); }
+.card .acted, .tool-call .acted { margin-left: auto; padding: .05rem .5rem; font: 600 .7rem var(--font); border: 1px dashed var(--muted); border-radius: 99px; }
+.card .body > p { margin: .3rem 0; }
+.card .headline { margin: 0 0 .5rem; padding: .45rem .7rem; border-radius: 8px; font-weight: 650; background: var(--raised); }
+.headline.ok { color: var(--ok); background: var(--ok-bg); }
+.headline.warn { color: var(--warn); background: var(--warn-bg); }
+.headline.alert { color: var(--alert); background: var(--alert-bg); }
+.card details summary { font-size: .75rem; color: var(--muted); cursor: pointer; }
+.card details pre { max-height: 18rem; padding: .6rem; white-space: pre-wrap; border-radius: 6px; background: var(--page); }
+
+/* The dock holds the composer, or in its place the agent's question before a change. */
+.dock { position: sticky; bottom: 0; z-index: 2; padding: .5rem 0 1rem; background: linear-gradient(transparent, var(--page) .5rem); }
+/* The demo's controls above the composer: "Neu starten" on the left in red, "Demo" in the middle
+   between dashed rules, "Mitscrollen" on the right. Small and dashed, so they read as the demo's, not the chat's. */
+.controls { display: flex; align-items: center; gap: .75rem; margin: 0 .25rem .5rem; font-size: .75rem; color: var(--muted); }
+.controls .tag { flex: 1; display: flex; align-items: center; gap: .6rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.controls .tag::before, .controls .tag::after { content: ""; flex: 1; border-top: 1px dashed var(--line); }
+.follow { display: flex; align-items: center; gap: .35rem; cursor: pointer; }
+.restart { padding: .15rem .65rem; white-space: nowrap; color: var(--alert); background: none; border: 1px dashed currentColor; border-radius: 99px; font: 600 .75rem var(--font); cursor: pointer; }
+.restart:hover { background: var(--alert-bg); }
+.composer { display: flex; align-items: end; gap: .5rem; padding: .7rem .7rem .7rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+.composer[hidden] { display: none; }
+.draft { flex: 1; margin: 0; align-self: center; }
+.draft.waiting { color: var(--muted); font-style: italic; }
+.send { display: grid; place-items: center; flex: none; width: 2.2rem; height: 2.2rem; font-size: 1.1rem; font-weight: 700; color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 8px; }
+.send:disabled { opacity: .35; cursor: default; }
+
+.approval { display: grid; gap: .4rem; padding: .8rem 1rem; border: 2px solid var(--accent); border-radius: 12px; background: var(--raised); animation: appear .2s ease-out; }
+.approval p { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0; }
+.approval .label { font: 650 .85rem var(--mono); }
+.approval .arguments { color: var(--muted); }
+.approval button { justify-self: end; }
+.primary { padding: .45rem 1.2rem; color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 6px; font-weight: 600; }
+
+.word { opacity: 0; animation: appear .3s ease-out forwards; }
+@keyframes appear { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .word, .message, .card { animation: none; opacity: 1; } }
+
+/* ---- The Nordfunk card: the shop's MCP app, in the shop's own colors ------- */
+
+.card.nordfunk {
+  --nf-ink: light-dark(#193e34, #e4efe6);
+  --nf-muted: light-dark(#405d52, #b8cbbf);
+  --line: light-dark(#d5ded2, #43594f);
+  --ok: light-dark(#335334, #c6ebbf);
+  --ok-bg: light-dark(#e5efd9, #304e39);
+  --warn: light-dark(#704613, #ffdaa0);
+  --warn-bg: light-dark(#faeacb, #564127);
+  --alert: light-dark(#7d2b33, #ffc9cd);
+  --alert-bg: light-dark(#fbe3e4, #5a2a30);
+  color: var(--nf-ink); background: light-dark(#f9faf5, #1d3029); border-radius: 14px;
+}
+.card.nordfunk :is(header, th, details summary) { color: var(--nf-muted); }
+
+/* ---- Phones: the sidebar becomes a strip above the chat, notes included ----- */
+
+@media (max-width: 48rem) {
+  body { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { position: static; height: auto; padding: .8rem 1rem; border-right: 0; border-bottom: 1px solid var(--line); }
+  .sidebar h2 { margin: .8rem 0 .3rem; }
+  .servers { display: flex; flex-wrap: wrap; gap: .4rem .9rem; }
+  .servers small { display: none; }
+  .notes p { font-size: .78rem; }
+  .sidebar > h2 { display: none; }
+  .servers { font-size: .85rem; margin-top: .5rem; }
+  .real summary h2 { margin: .6rem 0 0; }
+  .conversation { padding: 0 .8rem; }
+  .agent { padding-left: 0; padding-top: 1.8rem; }
+  .person { max-width: 90%; }
+}
+
+/* "Was echt ist" folds on a phone; its heading is the toggle */
+.real summary { list-style: none; cursor: pointer; }
+.real summary::-webkit-details-marker { display: none; }
+.real summary h2 { display: inline; }
+.real summary h2::after { content: " ▸"; }
+.real[open] summary h2::after { content: " ▾"; }
+.real summary { margin: 1.5rem 0 .5rem; }
+@media (max-width: 48rem) { .real summary { margin: .6rem 0 0; } }
+
+/* The first-visit hint under the agent's name */
+.hint { margin: .8rem 0 0; padding: .6rem .8rem; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: .9rem; }
+.hint strong { color: var(--ink, inherit); }
+.hint .key { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 7px; background: #a78bfa; color: #1b1530; font-weight: 700; }
+body:has(.chat .message) .hint { display: none; }
+
+/* The caret while the next prompt is typed */
+.draft.typing::after { content: ""; display: inline-block; width: 2px; height: 1.1em; margin-left: 1px; vertical-align: text-bottom; background: currentColor; animation: caret .9s steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
