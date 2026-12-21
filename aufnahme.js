@@ -1554,7 +1554,7 @@ const AUFNAHME = {
           "at": "2026-12-20T20:03:37+01:00"
         }
       ],
-      "answer": "Jana hat einen Kommentar, SHOP-142 wartet auf ihre Bestätigung. Die Nachbetrachtung hängt am Ticket.\n\n**Heute Nacht:** Kommt um 02:00 derselbe Export, läuft er wieder durch. Darum:\n- **SHOP-143, Blocker:** Dateien mit mehr als 130 Zeilen oder wiederholten Geräten warten auf einen Menschen.\n- **SHOP-144:** Der Einkauf meldet den Export beim Lieferanten.\n- **SHOP-145:** kleinere Transaktionen\n- **SHOP-146:** CheckMK alarmiert auf die Schreibprobe"
+      "answer": "Jana hat einen Kommentar, SHOP-142 wartet auf ihre Bestätigung. Die Nachbetrachtung hängt am Ticket.\n\n**Heute Nacht:** Kommt um 02:00 derselbe Export, läuft er wieder durch. Darum:\n- **SHOP-143, Blocker:** Hat eine Datei mehr als 130 Zeilen oder doppelte Geräte, importiert der Shop sie nicht mehr allein. Dann muss sie erst jemand prüfen und freigeben.\n- **SHOP-144:** Der Einkauf meldet den Export beim Lieferanten.\n- **SHOP-145:** kleinere Transaktionen\n- **SHOP-146:** CheckMK alarmiert auf die Schreibprobe"
     }
   ]
 }

@@ -267,7 +267,7 @@ steps:
     Jana hat einen Kommentar, SHOP-142 wartet auf ihre Bestätigung. Die Nachbetrachtung hängt am Ticket.
 
     **Heute Nacht:** Kommt um 02:00 derselbe Export, läuft er wieder durch. Darum:
-    - **SHOP-143, Blocker:** Dateien mit mehr als {{guard}} Zeilen oder wiederholten Geräten warten auf einen Menschen.
+    - **SHOP-143, Blocker:** Hat eine Datei mehr als {{guard}} Zeilen oder doppelte Geräte, importiert der Shop sie nicht mehr allein. Dann muss sie erst jemand prüfen und freigeben.
     - **SHOP-144:** Der Einkauf meldet den Export beim Lieferanten.
     - **SHOP-145:** kleinere Transaktionen
     - **SHOP-146:** CheckMK alarmiert auf die Schreibprobe
