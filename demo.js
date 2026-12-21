@@ -7,7 +7,8 @@
 // Selenium, the prompts, the replies and the agent's pauses are re-enacted.
 // The intro page, the shop and the code, as the upload names them (links.js).
 const links = document.querySelector("#links")
-for (const [name, url] of Object.entries(globalThis.LINKS ?? {})) links.append(Object.assign(element("a", "", name), { href: url }))
+const MARKS = { "Worum es geht": "intro", Shop: "shop", Code: "code" }
+for (const [name, url] of Object.entries(globalThis.LINKS ?? {})) links.append(Object.assign(element("a", `to-${MARKS[name]}`, name), { href: url }))
 links.hidden = !links.children.length
 
 const chat = document.querySelector("#chat")
