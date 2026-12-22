@@ -9,8 +9,7 @@
 // They open in a new tab, so leaving does not lose the chat played so far.
 const links = document.querySelector("#links")
 const MARKS = { "Worum es geht": "intro", Shop: "shop", Code: "code" }
-for (const [name, url] of Object.entries(globalThis.LINKS ?? {})) links.append(Object.assign(element("a", `to-${MARKS[name]}`, name), { href: url, target: "_blank", rel: "noopener" }))
-links.hidden = !links.children.length
+for (const [name, url] of Object.entries(globalThis.LINKS ?? {})) links.lastElementChild.before(Object.assign(element("a", `to-${MARKS[name]}`, name), { href: url, target: "_blank", rel: "noopener" }))
 
 // Light, dark or auto, like on the intro page and in the shop. Auto follows the system;
 // light and dark stay in this browser until somebody switches back.

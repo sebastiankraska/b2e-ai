@@ -21,8 +21,9 @@
     <!-- Shown until the first message; demo.css hides it once the chat has one. -->
     <p class="hint"><strong>So geht's:</strong> Unten steht die erste Nachricht des Administrators. Schick sie mit <span class="key">↑</span> ab.</p>
 
-    <!-- Filled from links.js, which only the upload writes: the addresses are in no file here. -->
-    <nav class="links" id="links" aria-label="Mehr zum Projekt" hidden></nav>
+    <!-- Filled from links.js, which only the upload writes: the addresses are in no file here.
+         The theme switch comes last, like in the shop's demo bar. -->
+    <nav class="links" id="links" aria-label="Mehr zum Projekt"><button class="theme" type="button" id="theme" hidden><span>Auto</span></button></nav>
 
     <h2>MCP-Server</h2>
     <ul class="servers" id="servers"></ul>
@@ -51,7 +52,6 @@
         <p class="muted">Agent · <time id="clock"></time></p>
         <h1 id="title">Neuer Chat</h1>
       </div>
-      <button class="theme" type="button" id="theme" hidden><span>Auto</span></button>
     </header>
 
     <section class="chat" id="chat" role="log" aria-live="polite"></section>
