@@ -20,6 +20,10 @@
   --mono: ui-monospace, "Cascadia Code", "SF Mono", monospace;
 }
 
+/* Light or dark by choice; without one, the system decides. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
 * { box-sizing: border-box; }
 body { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100vh; margin: 0; font: .95rem/1.55 var(--font); color: var(--ink); background: var(--page); }
 .muted { color: var(--muted); }
@@ -59,6 +63,13 @@ button { font: inherit; cursor: pointer; }
 .chat-header p { margin: 0; font-size: .75rem; }
 .chat-header h1 { margin: 0; font-size: 1.15rem; }
 .chat-header > div:first-child { min-width: 0; }
+/* Light, dark or auto, like on the intro page: a pill with a half filled circle. On a phone only the circle. */
+.theme { flex: none; padding: .25rem .75rem; font-size: .8rem; font-weight: 600; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; }
+@media (hover: hover) { .theme:hover { color: var(--accent); border-color: var(--accent); } }
+.theme::before { content: ""; display: inline-block; width: .75em; height: .75em; margin-right: .4em; vertical-align: -.05em; border-radius: 50%; border: 1.5px solid currentColor; background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.theme[data-state="light"]::before { background: none; }
+.theme[data-state="dark"]::before { background: currentColor; }
+@media (max-width: 48rem) { .theme { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; } .theme span { display: none; } .theme::before { margin: 0; width: .9em; height: .9em; } }
 
 .chat { display: flex; flex-direction: column; gap: 1.2rem; min-width: 0; padding: 1.5rem 0 2rem; }
 .message { min-width: 0; animation: appear .25s ease-out; }

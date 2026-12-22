@@ -12,6 +12,27 @@ const MARKS = { "Worum es geht": "intro", Shop: "shop", Code: "code" }
 for (const [name, url] of Object.entries(globalThis.LINKS ?? {})) links.append(Object.assign(element("a", `to-${MARKS[name]}`, name), { href: url, target: "_blank", rel: "noopener" }))
 links.hidden = !links.children.length
 
+// Light, dark or auto, like on the intro page and in the shop. Auto follows the system;
+// light and dark stay in this browser until somebody switches back.
+const themeButton = document.querySelector("#theme")
+const THEMES = { auto: "Auto", light: "Hell", dark: "Dunkel" }
+const NEXT_THEME = { auto: "light", light: "dark", dark: "auto" }
+function showTheme() {
+  const theme = document.documentElement.dataset.theme || "auto"
+  themeButton.firstElementChild.textContent = THEMES[theme]
+  themeButton.dataset.state = theme
+  themeButton.ariaLabel = `Farbschema: ${THEMES[theme]}. Klick wechselt zu ${THEMES[NEXT_THEME[theme]]}.`
+}
+themeButton.addEventListener("click", () => {
+  const theme = NEXT_THEME[document.documentElement.dataset.theme || "auto"]
+  if (theme === "auto") delete document.documentElement.dataset.theme
+  else document.documentElement.dataset.theme = theme
+  try { theme === "auto" ? localStorage.removeItem("theme") : localStorage.setItem("theme", theme) } catch {}
+  showTheme()
+})
+showTheme()
+themeButton.hidden = false
+
 const chat = document.querySelector("#chat")
 const dock = document.querySelector(".dock")
 const composer = document.querySelector("#composer")

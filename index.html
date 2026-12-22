@@ -8,6 +8,8 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="stylesheet" href="demo.css">
+  <!-- The saved light or dark choice, set before the page paints. -->
+  <script>try { const theme = localStorage.getItem("theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme } catch {}</script>
   <script src="links.js" defer></script>
   <script src="aufnahme.js" defer></script>
   <script src="demo.js" defer></script>
@@ -49,6 +51,7 @@
         <p class="muted">Agent · <time id="clock"></time></p>
         <h1 id="title">Neuer Chat</h1>
       </div>
+      <button class="theme" type="button" id="theme" hidden><span>Auto</span></button>
     </header>
 
     <section class="chat" id="chat" role="log" aria-live="polite"></section>
